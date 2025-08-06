@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>أوردرات أثاثات</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+    <style>
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            print-color-adjust: exact;
+            -webkit-print-color-adjust: exact;
+        }
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            transform: translateX(400px);
+            transition: transform 0.3s ease;
+        }
+        .notification.show {
+            transform: translateX(0);
+        }
+        .order-card {
+            border-right: 5px solid #e5e7eb;
+            transition: all 0.3s ease;
+        }
+        .order-card.completed {
+            border-right-color: #10b981;
+            background-color: #f0fdf4;
+        }
+        .order-card.in-progress {
+            border-right-color: #f59e0b;
+            background-color: #fffbeb;
+        }
+        .order-card.cancelled {
+            border-right-color: #ef4444;
+            background-color: #fef2f2;
+        }
+        .month-card {
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .month-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+        }
+        .page {
+            display: none;
+        }
+        .page.active {
+            display: block;
+        }
+        .in-progress-count {
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .in-progress-count:hover {
+            background-color: #fed7aa;
+            transform: scale(1.05);
+        }
+        .filter-badge {
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        @media print {
+            .page { display: block !important; }
+            .fixed { position: relative !important; }
+            .notification { display: none !important; }
+        }
+        @media (max-width: 768px) {
+            .notification {
+                right: 10px;
+                left: 10px;
+                transform: translateY(-100px);
+            }
+            .notification.show {
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <!-- Notification -->
+    <div id="notification" class="notification bg-green-500 text-white p-4 rounded-lg shadow-lg">
+        <div class="flex items-center justify-between">
+            <div class="flex items-center">
+                <i class="fas fa-bell mr-2"></i>
+                <span id="notificationText">تم إضافة أوردر جديد!</span>
+            </div>
+            <button onclick="hideNotification()" class="text-white hover:text-gray-200">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Page -->
+    <div id="mainPage" class="page active">
+        <div class="min-h-screen p-4">
+            <div class="max-w-6xl mx-auto">
+                <div class="text-center mb-8">
+                    <h1 class="text-4xl font-bold text-gray-800 mb-2">
+                        <i class="fas fa-couch mr-2 text-blue-600"></i>
+                        أوردرات أثاثات
+                    </h1>
+                    <p class="text-gray-600">نظام إدارة الأوردرات الشهرية</p>
+                </div>
+
+                <!-- Summary Statistics -->
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+                    <div class="bg-white rounded-lg shadow-md p-6 text-center">
+                        <div class="text-3xl font-bold text-blue-600" id="totalOrders">0</div>
+                        <div class="text-gray-600">إجمالي الأوردرات</div>
+                    </div>
+                    <div class="bg-white rounded-lg shadow-md p-6 text-center">
+                        <div class="text-3xl font-bold text-green-600" id="completedOrders">0</div>
+                        <div class="text-gray-600">أوردرات مكتملة</div>
+                    </div>
+                    <div class="bg-white rounded-lg shadow-md p-6 text-center">
+                        <div class="text-3xl font-bold text-orange-600" id="inProgressOrders">0</div>
+                        <div class="text-gray-600">قيد التنفيذ</div>
+                    </div>
+                    <div class="bg-white rounded-lg shadow-md p-6 text-center">
+                        <div class="text-3xl font-bold text-purple-600" id="totalRevenue">0 جنيه</div>
+                        <div class="text-gray-600">إجمالي المبيعات</div>
+                    </div>
+                </div>
+
+                <!-- Months Grid -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                    <div class="month-card bg-white rounded-lg shadow-md p-6">
+                        <div class="text-center">
+                            <div class="text-2xl mb-2">📅</div>
+                            <h3 class="text-xl font-bold text-gray-800 mb-2">يناير</h3>
+                            <div class="text-sm text-gray-600 mb-2">
+                                <span id="jan-orders">0</span> أوردر مكتمل
+                            </div>
+                            <div class="in-progress-count bg-orange-100 text-orange-800 px-2 py-1 rounded-full text-sm mb-2 inline-block" onclick="showInProgressOrders('january')">
+                                <i class="fas fa-clock mr-1"></i>
+                                <span id="jan-inprogress">0</span> قيد التنفيذ
+                            </div>
+                            <div class="text-lg font-bold text-green-600 mb-3">
+                                <span id="jan-revenue">0</span> جنيه
+                            </div>
+                            <button onclick="showMonth('january')" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm w-full">
+                                عرض التفاصيل
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="month-card bg-white rounded-lg shadow-md p-6">
+                        <div class="text-center">
+                            <div class="text-2xl mb-2">💝</div>
+                            <h3 class="text-xl font-bold text-gray-800 mb-2">فبراير</h3>
+                            <div class="text-sm text-gray-600 mb-2">
+                                <span id="feb-orders">0</span> أوردر مكتمل
+                            </div>
+                            <div class="in-progress-count bg-orange-100 text-orange-800 px-2 py-1 rounded-full text-sm mb-2 inline-block" onclick="showInProgressOrders('february')">
+                                <i class="fas fa-clock mr-1"></i>
+                                <span id="feb-inprogress">0</span> قيد التنفيذ
+                            </div>
+                            <div class="text-lg font-bold text-green-600 mb-3">
+                                <span id="feb-revenue">0</span> جنيه
+                            </div>
+                            <button onclick="showMonth('february')" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm w-full">
+                                عرض التفاصيل
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="month-card bg-white rounded-lg shadow-md p-6">
+                        <div class="text-center">
+                            <div class="text-2xl mb-2">🌸</div>
+                            <h3 class="text-xl font-bold text-gray-800 mb-2">مارس</h3>
+                            <div class="text-sm text-gray-600 mb-2">
+                                <span id="mar-orders">0</span> أوردر مكتمل
+                            </div>
+                            <div class="in-progress-count bg-orange-100 text-orange-800 px-2 py-1 rounded-full text-sm mb-2 inline-block" onclick="showInProgressOrders('march')">
+                                <i class="fas fa-clock mr-1"></i>
+                                <span id="mar-inprogress">0</span> قيد التنفيذ
+                            </div>
+                            <div class="text-lg font-bold text-green-600 mb-3">
+                                <span id="mar-revenue">0</span> جنيه
+                            </div>
+                            <button onclick="showMonth('march')" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm w-full">
+                                عرض التفاصيل
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="month-card bg-white rounded-lg shadow-md p-6">
+                        <div class="text-center">
+                            <div class="text-2xl mb-2">🌷</div>
+                            <h3 class="text-xl font-bold text-gray-800 mb-2">أبريل</h3>
+                            <div class="text-sm text-gray-600 mb-2">
+                                <span id="apr-orders">0</span> أوردر مكتمل
+                            </div>
+                            <div class="in-progress-count bg-orange-100 text-orange-800 px-2 py-1 rounded-full text-sm mb-2 inline-block" onclick="showInProgressOrders('april')">
+                                <i class="fas fa-clock mr-1"></i>
+                                <span id="apr-inprogress">0</span> قيد التنفيذ
+                            </div>
+                            <div class="text-lg font-bold text-green-600 mb-3">
+                                <span id="apr-revenue">0</span> جنيه
+                            </div>
+                            <button onclick="showMonth('april')" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm w-full">
+                                عرض التفاصيل
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="month-card bg-white rounded-lg shadow-md p-6">
+                        <div class="text-center">
+                            <div class="text-2xl mb-2">🌺</div>
+                            <h3 class="text-xl font-bold text-gray-800 mb-2">مايو</h3>
+                            <div class="text-sm text-gray-600 mb-2">
+                                <span id="may-orders">0</span> أوردر مكتمل
+                            </div>
+                            <div class="in-progress-count bg-orange-100 text-orange-800 px-2 py-1 rounded-full text-sm mb-2 inline-block" onclick="showInProgressOrders('may')">
+                                <i class="fas fa-clock mr-1"></i>
+                                <span id="may-inprogress">0</span> قيد التنفيذ
+                            </div>
+                            <div class="text-lg font-bold text-green-600 mb-3">
+                                <span id="may-revenue">0</span> جنيه
+                            </div>
+                            <button onclick="showMonth('may')" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm w-full">
+                                عرض التفاصيل
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="month-card bg-white rounded-lg shadow-md p-6">
+                        <div class="text-center">
+                            <div class="text-2xl mb-2">☀️</div>
+                            <h3 class="text-xl font-bold text-gray-800 mb-2">يونيو</h3>
+                            <div class="text-sm text-gray-600 mb-2">
+                                <span id="jun-orders">0</span> أوردر مكتمل
+                            </div>
+                            <div class="in-progress-count bg-orange-100 text-orange-800 px-2 py-1 rounded-full text-sm mb-2 inline-block" onclick="showInProgressOrders('june')">
+                                <i class="fas fa-clock mr-1"></i>
+                                <span id="jun-inprogress">0</span> قيد التنفيذ
+                            </div>
+                            <div class="text-lg font-bold text-green-600 mb-3">
+                                <span id="jun-revenue">0</span> جنيه
+                            </div>
+                            <button onclick="showMonth('june')" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm w-full">
+                                عرض التفاصيل
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="month-card bg-white rounded-lg shadow-md p-6">
+                        <div class="text-center">
+                            <div class="text-2xl mb-2">🏖️</div>
+                            <h3 class="text-xl font-bold text-gray-800 mb-2">يوليو</h3>
+                            <div class="text-sm text-gray-600 mb-2">
+                                <span id="jul-orders">0</span> أوردر مكتمل
+                            </div>
+                            <div class="in-progress-count bg-orange-100 text-orange-800 px-2 py-1 rounded-full text-sm mb-2 inline-block" onclick="showInProgressOrders('july')">
+                                <i class="fas fa-clock mr-1"></i>
+                                <span id="jul-inprogress">0</span> قيد التنفيذ
+                            </div>
+                            <div class="text-lg font-bold text-green-600 mb-3">
+                                <span id="jul-revenue">0</span> جنيه
+                            </div>
+                            <button onclick="showMonth('july')" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm w-full">
+                                عرض التفاصيل
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="month-card bg-white rounded-lg shadow-md p-6">
+                        <div class="text-center">
+                            <div class="text-2xl mb-2">🌻</div>
+                            <h3 class="text-xl font-bold text-gray-800 mb-2">أغسطس</h3>
+                            <div class="text-sm text-gray-600 mb-2">
+                                <span id="aug-orders">0</span> أوردر مكتمل
+                            </div>
+                            <div class="in-progress-count bg-orange-100 text-orange-800 px-2 py-1 rounded-full text-sm mb-2 inline-block" onclick="showInProgressOrders('august')">
+                                <i class="fas fa-clock mr-1"></i>
+                                <span id="aug-inprogress">0</span> قيد التنفيذ
+                            </div>
+                            <div class="text-lg font-bold text-green-600 mb-3">
+                                <span id="aug-revenue">0</span> جنيه
+                            </div>
+                            <button onclick="showMonth('august')" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm w-full">
+                                عرض التفاصيل
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="month-card bg-white rounded-lg shadow-md p-6">
+                        <div class="text-center">
+                            <div class="text-2xl mb-2">🍂</div>
+                            <h3 class="text-xl font-bold text-gray-800 mb-2">سبتمبر</h3>
+                            <div class="text-sm text-gray-600 mb-2">
+                                <span id="sep-orders">0</span> أوردر مكتمل
+                            </div>
+                            <div class="in-progress-count bg-orange-100 text-orange-800 px-2 py-1 rounded-full text-sm mb-2 inline-block" onclick="showInProgressOrders('september')">
+                                <i class="fas fa-clock mr-1"></i>
+                                <span id="sep-inprogress">0</span> قيد التنفيذ
+                            </div>
+                            <div class="text-lg font-bold text-green-600 mb-3">
+                                <span id="sep-revenue">0</span> جنيه
+                            </div>
+                            <button onclick="showMonth('september')" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm w-full">
+                                عرض التفاصيل
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="month-card bg-white rounded-lg shadow-md p-6">
+                        <div class="text-center">
+                            <div class="text-2xl mb-2">🎃</div>
+                            <h3 class="text-xl font-bold text-gray-800 mb-2">أكتوبر</h3>
+                            <div class="text-sm text-gray-600 mb-2">
+                                <span id="oct-orders">0</span> أوردر مكتمل
+                            </div>
+                            <div class="in-progress-count bg-orange-100 text-orange-800 px-2 py-1 rounded-full text-sm mb-2 inline-block" onclick="showInProgressOrders('october')">
+                                <i class="fas fa-clock mr-1"></i>
+                                <span id="oct-inprogress">0</span> قيد التنفيذ
+                            </div>
+                            <div class="text-lg font-bold text-green-600 mb-3">
+                                <span id="oct-revenue">0</span> جنيه
+                            </div>
+                            <button onclick="showMonth('october')" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm w-full">
+                                عرض التفاصيل
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="month-card bg-white rounded-lg shadow-md p-6">
+                        <div class="text-center">
+                            <div class="text-2xl mb-2">🍁</div>
+                            <h3 class="text-xl font-bold text-gray-800 mb-2">نوفمبر</h3>
+                            <div class="text-sm text-gray-600 mb-2">
+                                <span id="nov-orders">0</span> أوردر مكتمل
+                            </div>
+                            <div class="in-progress-count bg-orange-100 text-orange-800 px-2 py-1 rounded-full text-sm mb-2 inline-block" onclick="showInProgressOrders('november')">
+                                <i class="fas fa-clock mr-1"></i>
+                                <span id="nov-inprogress">0</span> قيد التنفيذ
+                            </div>
+                            <div class="text-lg font-bold text-green-600 mb-3">
+                                <span id="nov-revenue">0</span> جنيه
+                            </div>
+                            <button onclick="showMonth('november')" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm w-full">
+                                عرض التفاصيل
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="month-card bg-white rounded-lg shadow-md p-6">
+                        <div class="text-center">
+                            <div class="text-2xl mb-2">🎄</div>
+                            <h3 class="text-xl font-bold text-gray-800 mb-2">ديسمبر</h3>
+                            <div class="text-sm text-gray-600 mb-2">
+                                <span id="dec-orders">0</span> أوردر مكتمل
+                            </div>
+                            <div class="in-progress-count bg-orange-100 text-orange-800 px-2 py-1 rounded-full text-sm mb-2 inline-block" onclick="showInProgressOrders('december')">
+                                <i class="fas fa-clock mr-1"></i>
+                                <span id="dec-inprogress">0</span> قيد التنفيذ
+                            </div>
+                            <div class="text-lg font-bold text-green-600 mb-3">
+                                <span id="dec-revenue">0</span> جنيه
+                            </div>
+                            <button onclick="showMonth('december')" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm w-full">
+                                عرض التفاصيل
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Month Page -->
+    <div id="monthPage" class="page">
+        <div class="min-h-screen p-4">
+            <div class="max-w-6xl mx-auto">
+                <!-- Header -->
+                <div class="flex flex-col sm:flex-row justify-between items-center mb-6">
+                    <div class="flex items-center mb-4 sm:mb-0">
+                        <button onclick="showMainPage()" class="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg ml-4">
+                            <i class="fas fa-arrow-right ml-2"></i>العودة للرئيسية
+                        </button>
+                        <h1 class="text-3xl font-bold text-gray-800">
+                            <i class="fas fa-calendar-alt ml-2 text-blue-600"></i>
+                            <span id="monthTitle">الشهر</span>
+                        </h1>
+                        <span id="filterBadge" class="filter-badge bg-orange-500 text-white px-3 py-1 rounded-full text-sm mr-4 hidden">
+                            <i class="fas fa-filter mr-1"></i>قيد التنفيذ فقط
+                        </span>
+                    </div>
+                    <div class="flex gap-2">
+                        <button id="showAllBtn" onclick="clearFilter()" class="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg hidden">
+                            <i class="fas fa-list ml-2"></i>عرض الكل
+                        </button>
+                        <button onclick="showOrderForm()" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg">
+                            <i class="fas fa-plus ml-2"></i>إضافة أوردر جديد
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Month Summary -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                    <div class="bg-white rounded-lg shadow-md p-6">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <div class="text-2xl font-bold text-green-600" id="monthCompletedOrders">0</div>
+                                <div class="text-gray-600">أوردرات مكتملة</div>
+                            </div>
+                            <div class="text-4xl text-green-500">
+                                <i class="fas fa-check-circle"></i>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-lg shadow-md p-6">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <div class="text-2xl font-bold text-orange-600" id="monthInProgressOrders">0</div>
+                                <div class="text-gray-600">قيد التنفيذ</div>
+                            </div>
+                            <div class="text-4xl text-orange-500">
+                                <i class="fas fa-clock"></i>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-lg shadow-md p-6">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <div class="text-2xl font-bold text-purple-600" id="monthTotalRevenue">0 جنيه</div>
+                                <div class="text-gray-600">إجمالي المبيعات</div>
+                            </div>
+                            <div class="text-4xl text-purple-500">
+                                <i class="fas fa-money-bill-wave"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Orders List -->
+                <div id="ordersList" class="space-y-4">
+                    <!-- Orders will be dynamically added here -->
+                </div>
+
+                <!-- Empty State -->
+                <div id="emptyState" class="text-center py-12">
+                    <div class="text-6xl text-gray-300 mb-4">
+                        <i class="fas fa-inbox"></i>
+                    </div>
+                    <h3 class="text-xl font-semibold text-gray-600 mb-2">لا توجد أوردرات بعد</h3>
+                    <p class="text-gray-500 mb-4">ابدأ بإضافة أول أوردر لهذا الشهر</p>
+                    <button onclick="showOrderForm()" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg">
+                        <i class="fas fa-plus ml-2"></i>إضافة أوردر جديد
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Order Form Modal -->
+    <div id="orderFormModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-screen overflow-y-auto">
+            <div class="p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-bold text-gray-800">
+                        <i class="fas fa-plus ml-2 text-blue-600"></i>
+                        <span id="formTitle">إضافة أوردر جديد</span>
+                    </h2>
+                    <button onclick="closeOrderForm()" class="text-gray-500 hover:text-gray-700">
+                        <i class="fas fa-times text-xl"></i>
+                    </button>
+                </div>
+
+                <form id="orderForm" class="space-y-4">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">اسم العميل</label>
+                            <input type="text" id="customerName" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" required>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">رقم التليفون</label>
+                            <input type="tel" id="customerPhone" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" required>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">العنوان</label>
+                        <input type="text" id="customerAddress" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" required>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">تاريخ الطلب</label>
+                            <input type="date" id="orderDate" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" required>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">معاد التوصيل</label>
+                            <input type="date" id="deliveryDate" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" required>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">اسم المكتب</label>
+                            <input type="text" id="officeName" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" required>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">مقاس المكتب</label>
+                            <input type="text" id="officeSize" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" required>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">لون المكتب</label>
+                            <input type="text" id="officeColor" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" required>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">سعر المكتب</label>
+                            <input type="number" id="officePrice" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" required min="0" step="0.01">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">ملاحظات</label>
+                        <textarea id="notes" rows="3" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"></textarea>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row gap-4 pt-4">
+                        <button type="submit" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-lg font-medium">
+                            <i class="fas fa-save ml-2"></i>حفظ الأوردر
+                        </button>
+                        <button type="button" onclick="closeOrderForm()" class="flex-1 bg-gray-500 hover:bg-gray-600 text-white py-3 rounded-lg font-medium">
+                            <i class="fas fa-times ml-2"></i>إلغاء
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let currentMonth = '';
+        let editingOrderId = null;
+        let orders = JSON.parse(localStorage.getItem('furnitureOrders')) || {};
+        let isFilteringInProgress = false;
+
+        // Month names mapping
+        const monthNames = {
+            'january': 'يناير',
+            'february': 'فبراير',
+            'march': 'مارس',
+            'april': 'أبريل',
+            'may': 'مايو',
+            'june': 'يونيو',
+            'july': 'يوليو',
+            'august': 'أغسطس',
+            'september': 'سبتمبر',
+            'october': 'أكتوبر',
+            'november': 'نوفمبر',
+            'december': 'ديسمبر'
+        };
+
+        // Initialize app
+        document.addEventListener('DOMContentLoaded', function() {
+            updateMainPageStats();
+            
+            // Set default date to today
+            document.getElementById('orderDate').value = new Date().toISOString().split('T')[0];
+        });
+
+        // Show main page
+        function showMainPage() {
+            document.getElementById('mainPage').classList.add('active');
+            document.getElementById('monthPage').classList.remove('active');
+            isFilteringInProgress = false;
+            updateMainPageStats();
+        }
+
+        // Show month page
+        function showMonth(month) {
+            currentMonth = month;
+            isFilteringInProgress = false;
+            document.getElementById('mainPage').classList.remove('active');
+            document.getElementById('monthPage').classList.add('active');
+            document.getElementById('monthTitle').textContent = monthNames[month];
+            document.getElementById('filterBadge').classList.add('hidden');
+            document.getElementById('showAllBtn').classList.add('hidden');
+            loadMonthOrders();
+        }
+
+        // Show in-progress orders only
+        function showInProgressOrders(month) {
+            currentMonth = month;
+            isFilteringInProgress = true;
+            document.getElementById('mainPage').classList.remove('active');
+            document.getElementById('monthPage').classList.add('active');
+            document.getElementById('monthTitle').textContent = monthNames[month];
+            document.getElementById('filterBadge').classList.remove('hidden');
+            document.getElementById('showAllBtn').classList.remove('hidden');
+            loadMonthOrders();
+        }
+
+        // Clear filter and show all orders
+        function clearFilter() {
+            isFilteringInProgress = false;
+            document.getElementById('filterBadge').classList.add('hidden');
+            document.getElementById('showAllBtn').classList.add('hidden');
+            loadMonthOrders();
+        }
+
+        // Load orders for current month
+        function loadMonthOrders() {
+            let monthOrders = orders[currentMonth] || [];
+            
+            // Filter if needed
+            if (isFilteringInProgress) {
+                monthOrders = monthOrders.filter(order => order.status === 'in-progress');
+            }
+            
+            const ordersList = document.getElementById('ordersList');
+            const emptyState = document.getElementById('emptyState');
+
+            if (monthOrders.length === 0) {
+                ordersList.innerHTML = '';
+                emptyState.style.display = 'block';
+                
+                // Update empty state message based on filter
+                const emptyTitle = document.querySelector('#emptyState h3');
+                const emptyDesc = document.querySelector('#emptyState p');
+                
+                if (isFilteringInProgress) {
+                    emptyTitle.textContent = 'لا توجد أوردرات قيد التنفيذ';
+                    emptyDesc.textContent = 'جميع الأوردرات في هذا الشهر تم إكمالها أو إلغاؤها';
+                } else {
+                    emptyTitle.textContent = 'لا توجد أوردرات بعد';
+                    emptyDesc.textContent = 'ابدأ بإضافة أول أوردر لهذا الشهر';
+                }
+            } else {
+                emptyState.style.display = 'none';
+                ordersList.innerHTML = monthOrders.map(order => createOrderCard(order)).join('');
+            }
+
+            updateMonthStats();
+        }
+
+        // Create order card HTML
+        function createOrderCard(order) {
+            const statusClass = order.status === 'completed' ? 'completed' : 
+                              order.status === 'in-progress' ? 'in-progress' : 'cancelled';
+            const statusText = order.status === 'completed' ? 'تم التوصيل' : 
+                              order.status === 'in-progress' ? 'قيد التنفيذ' : 'ملغي';
+            const statusIcon = order.status === 'completed' ? 'fa-check-circle' : 
+                              order.status === 'in-progress' ? 'fa-clock' : 'fa-times-circle';
+
+            return `
+                <div class="order-card ${statusClass} bg-white rounded-lg shadow-md p-6">
+                    <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-4">
+                        <div class="flex-1">
+                            <h3 class="text-xl font-bold text-gray-800 mb-2">${order.customerName}</h3>
+                            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
+                                <div><strong>التليفون:</strong> ${order.customerPhone}</div>
+                                <div><strong>العنوان:</strong> ${order.customerAddress}</div>
+                                <div><strong>تاريخ الطلب:</strong> ${order.orderDate}</div>
+                                <div><strong>معاد التوصيل:</strong> ${order.deliveryDate}</div>
+                                <div><strong>اسم المكتب:</strong> ${order.officeName}</div>
+                                <div><strong>المقاس:</strong> ${order.officeSize}</div>
+                                <div><strong>اللون:</strong> ${order.officeColor}</div>
+                                <div><strong>السعر:</strong> ${order.officePrice} جنيه</div>
+                            </div>
+                            ${order.notes ? `<div class="mt-2 text-sm"><strong>ملاحظات:</strong> ${order.notes}</div>` : ''}
+                        </div>
+                        <div class="flex flex-col items-center mt-4 lg:mt-0 lg:mr-6">
+                            <div class="mb-4">
+                                <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${
+                                    order.status === 'completed' ? 'bg-green-100 text-green-800' :
+                                    order.status === 'in-progress' ? 'bg-yellow-100 text-yellow-800' : 
+                                    'bg-red-100 text-red-800'
+                                }">
+                                    <i class="fas ${statusIcon} ml-1"></i>
+                                    ${statusText}
+                                </span>
+                            </div>
+                            <div class="flex flex-col gap-2">
+                                <select class="px-3 py-1 border border-gray-300 rounded text-sm" onchange="changeOrderStatus('${order.id}', this.value)">
+                                    <option value="in-progress" ${order.status === 'in-progress' ? 'selected' : ''}>قيد التنفيذ</option>
+                                    <option value="completed" ${order.status === 'completed' ? 'selected' : ''}>تم التوصيل</option>
+                                    <option value="cancelled" ${order.status === 'cancelled' ? 'selected' : ''}>ملغي</option>
+                                </select>
+                                <div class="flex gap-2">
+                                    <button onclick="editOrder('${order.id}')" class="bg-blue-500 hover:bg-blue-600 text-white px-3 py-1 rounded text-sm">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                    <button onclick="deleteOrder('${order.id}')" class="bg-red-500 hover:bg-red-600 text-white px-3 py-1 rounded text-sm">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Show order form
+        function showOrderForm() {
+            document.getElementById('orderFormModal').classList.remove('hidden');
+            document.getElementById('orderForm').reset();
+            document.getElementById('formTitle').textContent = 'إضافة أوردر جديد';
+            editingOrderId = null;
+            document.getElementById('orderDate').value = new Date().toISOString().split('T')[0];
+        }
+
+        // Close order form
+        function closeOrderForm() {
+            document.getElementById('orderFormModal').classList.add('hidden');
+            editingOrderId = null;
+        }
+
+        // Handle form submission
+        document.getElementById('orderForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const formData = {
+                customerName: document.getElementById('customerName').value,
+                customerPhone: document.getElementById('customerPhone').value,
+                customerAddress: document.getElementById('customerAddress').value,
+                orderDate: document.getElementById('orderDate').value,
+                deliveryDate: document.getElementById('deliveryDate').value,
+                officeName: document.getElementById('officeName').value,
+                officeSize: document.getElementById('officeSize').value,
+                officeColor: document.getElementById('officeColor').value,
+                officePrice: parseFloat(document.getElementById('officePrice').value),
+                notes: document.getElementById('notes').value,
+                status: 'in-progress'
+            };
+
+            if (editingOrderId) {
+                // Edit existing order
+                updateOrder(editingOrderId, formData);
+            } else {
+                // Add new order
+                addOrder(formData);
+            }
+
+            closeOrderForm();
+        });
+
+        // Add new order
+        function addOrder(orderData) {
+            const orderId = 'order_' + Date.now();
+            orderData.id = orderId;
+
+            if (!orders[currentMonth]) {
+                orders[currentMonth] = [];
+            }
+
+            orders[currentMonth].push(orderData);
+            saveOrders();
+            loadMonthOrders();
+            showNotification('تم إضافة أوردر جديد بنجاح!');
+        }
+
+        // Update existing order
+        function updateOrder(orderId, orderData) {
+            const monthOrders = orders[currentMonth] || [];
+            const orderIndex = monthOrders.findIndex(order => order.id === orderId);
+            
+            if (orderIndex !== -1) {
+                orderData.id = orderId;
+                orderData.status = monthOrders[orderIndex].status; // Keep existing status
+                orders[currentMonth][orderIndex] = orderData;
+                saveOrders();
+                loadMonthOrders();
+                showNotification('تم تحديث الأوردر بنجاح!');
+            }
+        }
+
+        // Edit order
+        function editOrder(orderId) {
+            const monthOrders = orders[currentMonth] || [];
+            const order = monthOrders.find(o => o.id === orderId);
+            
+            if (order) {
+                editingOrderId = orderId;
+                document.getElementById('formTitle').textContent = 'تعديل الأوردر';
+                document.getElementById('customerName').value = order.customerName;
+                document.getElementById('customerPhone').value = order.customerPhone;
+                document.getElementById('customerAddress').value = order.customerAddress;
+                document.getElementById('orderDate').value = order.orderDate;
+                document.getElementById('deliveryDate').value = order.deliveryDate;
+                document.getElementById('officeName').value = order.officeName;
+                document.getElementById('officeSize').value = order.officeSize;
+                document.getElementById('officeColor').value = order.officeColor;
+                document.getElementById('officePrice').value = order.officePrice;
+                document.getElementById('notes').value = order.notes;
+                
+                document.getElementById('orderFormModal').classList.remove('hidden');
+            }
+        }
+
+        // Delete order
+        function deleteOrder(orderId) {
+            if (confirm('هل أنت متأكد من حذف هذا الأوردر؟')) {
+                if (!orders[currentMonth]) return;
+                
+                orders[currentMonth] = orders[currentMonth].filter(order => order.id !== orderId);
+                saveOrders();
+                loadMonthOrders();
+                showNotification('تم حذف الأوردر بنجاح!');
+            }
+        }
+
+        // Change order status
+        function changeOrderStatus(orderId, newStatus) {
+            const monthOrders = orders[currentMonth] || [];
+            const order = monthOrders.find(o => o.id === orderId);
+            
+            if (order) {
+                order.status = newStatus;
+                saveOrders();
+                loadMonthOrders();
+                
+                const statusText = newStatus === 'completed' ? 'تم التوصيل' : 
+                                 newStatus === 'in-progress' ? 'قيد التنفيذ' : 'ملغي';
+                showNotification(`تم تغيير حالة الأوردر إلى: ${statusText}`);
+            }
+        }
+
+        // Save orders to localStorage
+        function saveOrders() {
+            localStorage.setItem('furnitureOrders', JSON.stringify(orders));
+        }
+
+        // Update month statistics
+        function updateMonthStats() {
+            const monthOrders = orders[currentMonth] || [];
+            const completedOrders = monthOrders.filter(order => order.status === 'completed');
+            const inProgressOrders = monthOrders.filter(order => order.status === 'in-progress');
+            const totalRevenue = completedOrders.reduce((sum, order) => sum + order.officePrice, 0);
+
+            document.getElementById('monthCompletedOrders').textContent = completedOrders.length;
+            document.getElementById('monthInProgressOrders').textContent = inProgressOrders.length;
+            document.getElementById('monthTotalRevenue').textContent = totalRevenue.toLocaleString() + ' جنيه';
+        }
+
+        // Update main page statistics
+        function updateMainPageStats() {
+            let totalOrders = 0;
+            let completedOrders = 0;
+            let inProgressOrders = 0;
+            let totalRevenue = 0;
+
+            // Calculate stats for each month
+            Object.keys(monthNames).forEach(month => {
+                const monthOrders = orders[month] || [];
+                const monthCompleted = monthOrders.filter(order => order.status === 'completed');
+                const monthInProgress = monthOrders.filter(order => order.status === 'in-progress');
+                const monthRevenue = monthCompleted.reduce((sum, order) => sum + order.officePrice, 0);
+
+                totalOrders += monthOrders.length;
+                completedOrders += monthCompleted.length;
+                inProgressOrders += monthInProgress.length;
+                totalRevenue += monthRevenue;
+
+                // Update month card stats
+                const monthPrefix = month.substring(0, 3);
+                const ordersElement = document.getElementById(`${monthPrefix}-orders`);
+                const inProgressElement = document.getElementById(`${monthPrefix}-inprogress`);
+                const revenueElement = document.getElementById(`${monthPrefix}-revenue`);
+                
+                if (ordersElement) ordersElement.textContent = monthCompleted.length;
+                if (inProgressElement) inProgressElement.textContent = monthInProgress.length;
+                if (revenueElement) revenueElement.textContent = monthRevenue.toLocaleString();
+            });
+
+            // Update main stats
+            document.getElementById('totalOrders').textContent = totalOrders;
+            document.getElementById('completedOrders').textContent = completedOrders;
+            document.getElementById('inProgressOrders').textContent = inProgressOrders;
+            document.getElementById('totalRevenue').textContent = totalRevenue.toLocaleString() + ' جنيه';
+        }
+
+        // Show notification
+        function showNotification(message) {
+            const notification = document.getElementById('notification');
+            const notificationText = document.getElementById('notificationText');
+            
+            notificationText.textContent = message;
+            notification.classList.add('show');
+            
+            // Auto-hide after 5 seconds
+            setTimeout(() => {
+                hideNotification();
+            }, 5000);
+        }
+
+        // Hide notification
+        function hideNotification() {
+            document.getElementById('notification').classList.remove('show');
+        }
+    </script>
+</body>
+</html>
